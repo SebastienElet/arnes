@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::fmt::{self, Display};
 
+mod agent;
 mod human;
 
 pub use human::{ColorMode, HumanContext, HumanOptions};
@@ -261,6 +262,11 @@ impl Report {
     #[must_use]
     pub fn human(&self, context: &HumanContext, options: HumanOptions) -> String {
         human::render(&self.diagnostics, context, options)
+    }
+
+    #[must_use]
+    pub fn agent(&self) -> String {
+        agent::render(&self.diagnostics)
     }
 
     /// # Errors
