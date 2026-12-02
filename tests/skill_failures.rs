@@ -175,7 +175,7 @@ fn manifest_failures_fail_closed_as_skill_errors()
     assert_eq!(code, 2);
     assert_eq!(
         stdout,
-        "Skills · user scope · all agents\n✓ 0 healthy\n\nerror skills: version: unsupported version 2; expected 1\n"
+        "Skills · user scope · all agents\n✓ 0 healthy\n\nerror skills: version: unsupported version 2; expected 1\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\nScope: skills\n"
     );
     assert_eq!(stderr, "");
     Ok(())

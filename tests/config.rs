@@ -213,7 +213,7 @@ fn undeclared_filtered_combinations_are_unsupported()
     assert_eq!(code, 0);
     assert_eq!(
         stdout,
-        "Config · project scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported config: codex project configuration is not declared in the manifest\n"
+        "Config · project scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported config: codex project configuration is not declared in the manifest\n\nVerdict: unsupported · Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls\nUnsupported controls: 1 (excluded)\nScope: config · codex agent · project scope\n"
     );
     assert_eq!(stderr, "");
     Ok(())
@@ -231,7 +231,7 @@ fn empty_manifests_are_explicitly_unsupported()
         assert_eq!(code, 0);
         assert_eq!(
             stdout,
-            "Config · user scope\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported config: user configuration scope is not declared in the manifest\n"
+            "Config · user scope\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported config: user configuration scope is not declared in the manifest\n\nVerdict: unsupported · Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls\nUnsupported controls: 1 (excluded)\nScope: config\n"
         );
         assert_eq!(stderr, "");
     };
@@ -245,7 +245,7 @@ fn manifest_failures_fail_closed_as_config_errors()
     assert_eq!(code, 2);
     assert_eq!(
         stdout,
-        "Config · user scope\n✓ 0 healthy\n\nerror config: manifest: .arnes.yaml was not found\n"
+        "Config · user scope\n✓ 0 healthy\n\nerror config: manifest: .arnes.yaml was not found\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\nScope: config\n"
     );
     assert_eq!(stderr, "");
     Ok(())

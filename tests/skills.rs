@@ -318,7 +318,7 @@ fn doctor_without_resource_stops_after_an_invalid_manifest()
     assert_eq!(code, 2);
     assert_eq!(
         stdout,
-        "Manifest\n✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1\n"
+        "Manifest\n✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\n"
     );
     assert_eq!(stderr, "");
     Ok(())
