@@ -19,7 +19,7 @@ fn main() -> ExitCode {
 }
 
 fn run_export(check: bool, sources: Option<&std::path::Path>) -> ExitCode {
-    let result = Roots::from_environment()
+    let result = Roots::from_environment_for_export()
         .map_err(|error| error.to_string())
         .and_then(|roots| export::run(&roots, check, sources).map_err(|error| error.to_string()));
     match result {

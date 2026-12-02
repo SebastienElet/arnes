@@ -19,13 +19,22 @@ Arnes never installs, migrates, removes or repairs harness configuration. The fo
 `sync` and `setup hooks` commands have been removed; migrate their callers to your
 dotfiles manager.
 
-Set `ARNES_MANIFEST` to an absolute YAML manifest and `ARNES_REPOSITORY_ROOT` to an
-existing absolute configuration/resource directory. It defaults to the working directory.
-`ARNES_SOURCE_ROOT` can separately select the absolute user instruction/skill deployment
-root; it defaults to the repository root. Set both roots for a wholly independent source
-bundle. Arnes never infers a checkout from the manifest's symlink. The manifest defaults to
-`$HOME/.arnes.yaml`. See `examples/manifest.yaml` for an empty configuration and `--help`
-for resource commands. Existing manifest schema 1 is retained.
+The manifest defaults to `$HOME/.arnes.yaml`; `ARNES_MANIFEST` selects an absolute YAML
+manifest. Without explicit roots, doctor resolves the manifest's symlinks and searches its
+parent directories for the nearest `.git` directory or file. The working directory must be
+that checkout root. For example, `~/.arnes.yaml` → `~/.dotfiles/home/.arnes.yaml` identifies
+`~/.dotfiles`; running from `~` requires an explicit root. If the manifest cannot be resolved,
+no checkout is found, or the working directory differs, doctor exits 2 with the search
+location and root overrides before inspecting resources. It keeps project diagnostics
+bound to the selected repository rather than silently switching them to the sources checkout.
+
+`ARNES_REPOSITORY_ROOT` selects an existing absolute configuration/resource
+directory. `ARNES_SOURCE_ROOT` separately selects the existing absolute user instruction/skill
+deployment root; it defaults to the repository root. When only `ARNES_SOURCE_ROOT` is set,
+the configuration/resource root remains the working directory. Set both roots for a wholly
+independent source bundle, including sources outside Git. Explicit roots bypass checkout
+discovery. See `examples/manifest.yaml` for an empty configuration and `--help` for resource
+commands. Existing manifest schema 1 is retained.
 
 `arnes export --sources export.json` exports an explicit JSON object mapping relative
 file paths to `instructions`, `commands-rules`, `skills`, `hooks-routing` or `services`.
