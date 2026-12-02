@@ -194,7 +194,7 @@ fn manifest_failures_fail_closed_as_instruction_errors()
     assert_eq!(code, 2);
     assert_eq!(
         stdout,
-        "Instructions · user scope\n✓ 0 healthy\n\nerror instructions: manifest: .arnes.yaml was not found\n"
+        "Instructions · user scope\n✓ 0 healthy\n\nerror instructions: manifest: .arnes.yaml was not found\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\nScope: instructions\n"
     );
     assert_eq!(stderr, "");
     Ok(())

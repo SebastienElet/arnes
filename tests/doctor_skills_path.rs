@@ -32,6 +32,35 @@ fn repository_mode_needs_neither_home_nor_manifest() -> TestResult {
     assert_eq!(budget["state"], "healthy");
     let human = String::from_utf8(run(&directory, &[])?.stdout)?;
     assert_eq!(human.lines().next(), Some("Skills · repository skills"));
+    assert!(
+        human.contains("Score: 100/100 [##########] · 1 conforming / 1 applicable controls"),
+        "{human}"
+    );
+    assert!(
+        human.contains("Scope: skills · repository skills"),
+        "{human}"
+    );
+    Ok(())
+}
+
+#[test]
+fn empty_repository_has_no_applicable_controls() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    fs::create_dir(directory.path().join("skills"))?;
+    let output = run(&directory, &["--local"])?;
+    let human = String::from_utf8(output.stdout)?;
+    assert!(
+        human.contains(
+            "Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls"
+        ),
+        "{human}"
+    );
+    assert!(
+        human
+            .contains("Scope: skills · repository skills · --local (local prerequisites included)"),
+        "{human}"
+    );
+    assert_eq!(output.status.code(), Some(0));
     Ok(())
 }
 

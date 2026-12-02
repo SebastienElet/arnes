@@ -50,6 +50,37 @@ reports missing executables, absent declared hooks and undeclared or legacy hand
 (including old `arnes measure hook` commands). It never executes or rewrites them.
 `doctor` exits 0 when healthy, 1 on drift and 2 on invalid or unreadable input.
 
+Human `doctor` output ends with a verdict and a compliance score:
+
+```text
+Verdict: drift · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls
+Unsupported controls: 0 (excluded)
+```
+
+A **control** is one resource family represented in the selected diagnostics:
+`manifest`, `config`, `instructions`, `skills`, `prompts`, `commands`, `rules`,
+`hooks`, `mcp` or `statusline`. Each family has equal weight, regardless of how many
+agents, entries or diagnostics it contains. The score therefore measures family
+conformity, rather than individual findings. A family applies if it emits at least
+one supported diagnostic. A family with only `unsupported` diagnostics is counted
+separately and excluded. In a partially supported family, unsupported diagnostics
+remain visible; the supported results determine conformity.
+
+A control conforms only when all its supported diagnostics are `healthy`.
+Warnings reduce the score while retaining their non-blocking exit status. For
+example, if only manifest, config and skills apply, healthy manifest and config
+plus three skill drifts give **66/100** (2 of 3 controls). One skill drift gives the
+same score. Replacing those drifts with one warning still gives 66/100, with verdict
+`warning` and exit 0. Drift keeps verdict `drift` and exit 1 even at 90/100.
+
+The score is `floor(100 × conforming / applicable)`; the ten-cell bar fills one cell
+per complete ten points. With no applicable controls, the score is unavailable.
+Any `error` diagnostic conservatively makes the score unavailable as an incomplete
+verification, with exit 2; counts then describe only observed controls. The reason
+and diagnostics remain visible. A `Scope:` line identifies resource, agent, scope,
+repository path and `--local` selections when supplied. Existing section headings
+retain the effective default scopes. JSON output remains the diagnostic array.
+
 Contribute with Rust 1.98.1, Bun 1.4.3 and Git: `bun install --frozen-lockfile`,
 `cargo test --locked`, `bun run build`, `bun test tests/launcher.test.mjs`.
 Native packages carry executable SHA-256 and source revision in `BUILD.json`.
