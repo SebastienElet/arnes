@@ -162,9 +162,22 @@ fn manifest_and_default_doctors_require_home_without_fallback()
     ] {
         let output = run(args)?;
         assert_eq!(output.status.code(), Some(2));
+        let output_text = String::from_utf8(output.stdout)?;
+        let finding = if args.len() == 1 {
+            assert!(output_text.starts_with("Doctor\nVerdict: INCOMPLETE\n"));
+            assert!(output_text.contains("E error: 1"));
+            output_text
+                .split_once("\n\nManifest\n")
+                .map(|(_, finding)| finding)
+                .ok_or("missing manifest findings")?
+        } else {
+            output_text
+                .strip_prefix("Manifest\n")
+                .ok_or("missing manifest heading")?
+        };
         assert_eq!(
-            String::from_utf8(output.stdout)?,
-            "Manifest\n✓ 0 healthy\n\nerror manifest: HOME: environment variable is required\n"
+            finding,
+            "✓ 0 healthy\n\nerror manifest: HOME: environment variable is required\n"
         );
         assert_eq!(output.stderr, [] as [u8; 0]);
     };
