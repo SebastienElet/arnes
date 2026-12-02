@@ -50,6 +50,7 @@ impl Harness {
             .args(["doctor", "hooks", "--agent", agent, "--format", "json"])
             .env_clear()
             .env("HOME", &self.home)
+            .env("ARNES_REPOSITORY_ROOT", &self.repository)
             .current_dir(&self.repository)
             .output()?)
     }

@@ -25,6 +25,7 @@ fn command_with_path(
         .current_dir(fixture.repository())
         .env_clear()
         .env("HOME", fixture.home())
+        .env("ARNES_REPOSITORY_ROOT", fixture.repository())
         .env("PATH", path)
         .output()?)
 }
