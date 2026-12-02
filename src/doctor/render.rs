@@ -43,10 +43,22 @@ pub(super) fn human(
 
     let report = Report::new(diagnostics);
     let exit_code = report.exit_code();
-    let mut output = String::new();
+    let mut dashboard_context = HumanContext::new("Doctor");
+    if let Some(agent) = agent {
+        dashboard_context = dashboard_context.with_qualifier(format!("{agent} agent"));
+    }
+    if let Some(scope) = scope {
+        dashboard_context = dashboard_context.with_qualifier(format!("{scope} scope"));
+    }
+    let mut output = report.human_summary(&dashboard_context, options);
     let (sections, unclaimed) = default_sections(report.into_diagnostics());
     for (section, diagnostics) in sections {
-        if section != Resource::Manifest && diagnostics.is_empty() {
+        if diagnostics.is_empty()
+            || (!options.includes_healthy()
+                && diagnostics
+                    .iter()
+                    .all(|diagnostic| diagnostic.state == arnes::diagnostic::State::Healthy))
+        {
             continue;
         }
         if !output.is_empty() {
@@ -148,6 +160,34 @@ mod tests {
         let (output, exit_code) = human(diagnostics, None, None, None, HumanOptions::normal());
         assert!(output.contains("future-resource"));
         assert!(output.contains("failed"));
+        assert_eq!(exit_code, 2);
+    }
+
+    #[test]
+    fn findings_keep_their_context_below_the_dashboard() {
+        use arnes::diagnostic::{HumanDetail, HumanSection};
+
+        let diagnostics = [State::Warning, State::Error, State::Drift].map(|state| {
+            Diagnostic::new("skills", state, "raw finding")
+                .with_human("alpha", "destination missing")
+                .with_human_details([HumanDetail::new("path", "/home/test/.claude/skills/alpha")])
+                .with_human_section(HumanSection::new("claude:user", "CLAUDE"))
+        });
+        let (output, exit_code) =
+            human(diagnostics.into(), None, None, None, HumanOptions::normal());
+        let (_, findings) = output.split_once("\n\nSkills").unwrap_or_default();
+        for state in ["WARNING", "ERROR", "DRIFT"] {
+            assert!(
+                findings.contains(&format!("{state} destination missing")),
+                "{output}"
+            );
+        }
+        assert!(findings.contains("CLAUDE"), "{output}");
+        assert!(findings.contains("alpha"), "{output}");
+        assert!(
+            findings.contains("/home/test/.claude/skills/alpha"),
+            "{output}"
+        );
         assert_eq!(exit_code, 2);
     }
 }

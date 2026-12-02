@@ -263,6 +263,11 @@ impl Report {
         human::render(&self.diagnostics, context, options)
     }
 
+    #[must_use]
+    pub fn human_summary(&self, context: &HumanContext, options: HumanOptions) -> String {
+        human::dashboard::render(&self.diagnostics, context, options)
+    }
+
     /// # Errors
     /// Returns a serialization error if the diagnostic report cannot be encoded as JSON.
     pub fn json(&self) -> Result<String, serde_json::Error> {
