@@ -104,6 +104,7 @@ fn always_colors_redirected_output_and_overrides_no_color()
         .current_dir(fixture.repository())
         .env_clear()
         .env("HOME", fixture.home())
+        .env("ARNES_REPOSITORY_ROOT", fixture.repository())
         .env("NO_COLOR", "1")
         .output()?;
     assert_eq!(output.status.code(), Some(0));

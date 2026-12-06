@@ -204,6 +204,7 @@ fn assert_shared_root_collision(
         .current_dir(fixture.repository())
         .env_clear()
         .env("HOME", fixture.repository())
+        .env("ARNES_REPOSITORY_ROOT", fixture.repository())
         .output()?;
     assert_eq!(fixture.snapshot()?, before);
     let (code, stdout, stderr) = output_tuple(output)?;

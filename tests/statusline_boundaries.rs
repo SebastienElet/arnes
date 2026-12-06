@@ -18,6 +18,7 @@ fn spawn_statusline_doctor(
         .current_dir(fixture.repository())
         .env_clear()
         .env("HOME", fixture.home())
+        .env("ARNES_REPOSITORY_ROOT", fixture.repository())
         .env("PATH", fixture.home().join("bin"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
