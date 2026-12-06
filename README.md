@@ -48,7 +48,14 @@ skill by agent-skills. Arnes does not ship that injector. Acquisition and activa
 these companions remain separate and belong to your dotfiles manager. `doctor hooks`
 reports missing executables, absent declared hooks and undeclared or legacy handlers
 (including old `arnes measure hook` commands). It never executes or rewrites them.
-`doctor` exits 0 when healthy, 1 on drift and 2 on invalid or unreadable input.
+`doctor` exits 2 on invalid or unreadable input, 1 on drift, and 0 otherwise.
+
+`arnes doctor` shows a verdict, state totals and a bar per resource. Bars count
+diagnostics; the legend identifies each state without color. Large counts share a
+common scale, rounding each state's segment up. Findings follow the dashboard;
+`-v` also shows healthy diagnostics. `--agent` and `--scope` filter the entire view.
+Use `--color never` for plain output or `--format json` for the diagnostic array.
+Warnings and unsupported checks do not change the exit code.
 
 Contribute with Rust 1.98.1, Bun 1.4.3 and Git: `bun install --frozen-lockfile`,
 `cargo test --locked`, `bun run build`, `bun test tests/launcher.test.mjs`.

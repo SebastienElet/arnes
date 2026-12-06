@@ -33,6 +33,7 @@ fn healthy_aggregate_is_deterministic_ordered_and_read_only()
     assert_eq!(structured.stdout, repeated_structured.stdout);
     assert_eq!(fixture.snapshot()?, before);
     let human = String::from_utf8(human.stdout)?;
+    assert!(human.starts_with("Doctor\nVerdict: HEALTHY\n"), "{human}");
     let positions = [
         "Manifest\n",
         "\n\nConfig · user scope\n",
@@ -287,6 +288,25 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
                     diagnostic.get("resource").and_then(Value::as_str) == Some(resource)
                         && diagnostic.get("state").and_then(Value::as_str) == Some(state)
                 }));
+            } else if format == "human" {
+                let output = String::from_utf8(output.stdout)?;
+                let verdict = match exit_code {
+                    0 => "HEALTHY",
+                    1 => "DRIFT DETECTED",
+                    _ => "INCOMPLETE",
+                };
+                assert!(
+                    output.contains(&format!("Verdict: {verdict}\n")),
+                    "{output}"
+                );
+                if exit_code == 0 {
+                    assert!(output.contains("H healthy: 10"), "{output}");
+                    assert!(!output.contains("Manifest\n"));
+                    assert!(!output.contains("manifest is valid"));
+                } else {
+                    assert!(output.contains(state), "{output}");
+                    assert!(output.contains(resource), "{output}");
+                }
             } else {
                 assert_ne!(output.stdout, [] as [u8; 0]);
             }
@@ -297,6 +317,52 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
             _ => {}
         }
     }
+    Ok(())
+}
+
+#[test]
+fn aggregate_filters_cover_summary_graph_and_contextual_findings()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    fs::remove_file(fixture.home().join(".claude/CLAUDE.md"))?;
+    let before = fixture.snapshot()?;
+    let output = fixture.command([
+        "doctor", "--agent", "claude", "--scope", "user", "--color", "never",
+    ])?;
+    assert_eq!(fixture.snapshot()?, before);
+    assert_eq!(output.status.code(), Some(1));
+    let output = String::from_utf8(output.stdout)?;
+    assert!(
+        output.starts_with("Doctor · claude agent · user scope\n"),
+        "{output}"
+    );
+    assert!(output.contains("D drift: 1"), "{output}");
+    assert!(output.contains("  instructions\n  D 1"), "{output}");
+    assert!(
+        output.contains("claude user instructions claude-user-instructions"),
+        "{output}"
+    );
+    assert!(
+        output.contains(
+            &fixture
+                .home()
+                .join(".claude/CLAUDE.md")
+                .display()
+                .to_string()
+        ),
+        "{output}"
+    );
+    assert!(!output.contains("codex"), "{output}");
+    assert!(!output.contains("cursor"), "{output}");
+    assert!(!output.contains("project"), "{output}");
+    assert!(!output.contains('\x1b'));
+    let verbose = fixture.command(["doctor", "--agent", "claude", "--scope", "user", "-v"])?;
+    let verbose = String::from_utf8(verbose.stdout)?;
+    assert!(
+        verbose.contains("healthy manifest: manifest is valid"),
+        "{verbose}"
+    );
+    assert!(verbose.contains("HEALTHY alpha"), "{verbose}");
     Ok(())
 }
 
@@ -317,5 +383,9 @@ fn undeclared_cursor_aggregate_is_unsupported_instead_of_healthy()
     assert!(resources.iter().all(|diagnostic| {
         diagnostic.get("state").and_then(Value::as_str) == Some("unsupported")
     }));
+    let human = fixture.command(["doctor", "--agent", "cursor"])?;
+    assert_eq!(human.status.code(), Some(0));
+    assert!(String::from_utf8(human.stdout)?.contains("Verdict: NO APPLICABLE DIAGNOSTICS\n"));
+    assert_eq!(fixture.snapshot()?, before);
     Ok(())
 }
