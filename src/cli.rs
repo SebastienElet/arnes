@@ -66,6 +66,8 @@ pub enum Format {
     #[default]
     Human,
     Json,
+    #[value(help = "Compact plain-text findings (ignores --color and --verbose)")]
+    Agent,
 }
 
 #[derive(Clone, Copy, Default, Eq, PartialEq, ValueEnum)]
