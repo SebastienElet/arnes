@@ -277,7 +277,7 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
         (2, "manifest", "error"),
     ] {
         let before = fixture.snapshot()?;
-        for format in ["human", "json"] {
+        for format in ["human", "json", "agent"] {
             let output = fixture.command(["doctor", "--format", format])?;
             assert_eq!(fixture.snapshot()?, before, "{state}, {format}");
             assert_eq!(output.status.code(), Some(exit_code), "{state}, {format}");
@@ -288,7 +288,7 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
                     diagnostic.get("resource").and_then(Value::as_str) == Some(resource)
                         && diagnostic.get("state").and_then(Value::as_str) == Some(state)
                 }));
-            } else {
+            } else if format == "human" {
                 let output = String::from_utf8(output.stdout)?;
                 let verdict = match exit_code {
                     0 => "HEALTHY",
@@ -307,6 +307,8 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
                     assert!(output.contains(state), "{output}");
                     assert!(output.contains(resource), "{output}");
                 }
+            } else {
+                assert_ne!(output.stdout, [] as [u8; 0]);
             }
         }
         match exit_code {

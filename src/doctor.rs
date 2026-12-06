@@ -76,6 +76,10 @@ pub fn run(args: DoctorArgs) -> ExitCode {
                 report.exit_code(),
             )
         }
+        (Format::Agent, _) => {
+            let report = Report::new(diagnostics);
+            (report.agent(), report.exit_code())
+        }
     };
 
     if let Err(error) = write_output(&output) {
