@@ -59,7 +59,8 @@ pub fn run(args: DoctorArgs) -> ExitCode {
         Some(Resource::Statusline) => scope,
         _ => resource.and_then(|_| scope.or(Some(Scope::User))).or(scope),
     };
-    let summary = (format == Format::Human).then(|| render::summary(&diagnostics));
+    let summary =
+        (format == Format::Human && resource.is_some()).then(|| render::summary(&diagnostics));
     let (mut output, exit_code) = match (format, path.as_deref()) {
         (Format::Human, Some(path)) => render::repository(diagnostics, path, human_options),
         (Format::Human, None) => {
@@ -87,10 +88,12 @@ pub fn run(args: DoctorArgs) -> ExitCode {
     if let Some(summary) = summary {
         output.push_str("\n\n");
         output.push_str(&summary);
-        if let Some(selection) = selection {
-            output.push_str("\nScope: ");
-            output.push_str(&selection);
-        }
+    }
+    if format == Format::Human
+        && let Some(selection) = selection
+    {
+        output.push_str("\nScope: ");
+        output.push_str(&selection);
     }
 
     if let Err(error) = write_output(&output) {

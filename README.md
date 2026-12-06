@@ -48,12 +48,21 @@ skill by agent-skills. Arnes does not ship that injector. Acquisition and activa
 these companions remain separate and belong to your dotfiles manager. `doctor hooks`
 reports missing executables, absent declared hooks and undeclared or legacy handlers
 (including old `arnes measure hook` commands). It never executes or rewrites them.
-`doctor` exits 0 when healthy, 1 on drift and 2 on invalid or unreadable input.
+`doctor` exits 2 on invalid or unreadable input, 1 on drift, and 0 otherwise.
 
-Human `doctor` output ends with a verdict and a compliance score:
+`arnes doctor` shows a verdict, state totals and a bar per resource. Bars count
+diagnostics; the legend identifies each state without color. Large counts share a
+common scale, rounding each state's segment up. Findings follow the dashboard;
+`-v` also shows healthy diagnostics. `--agent` and `--scope` filter the entire view.
+Use `--color never` for plain output or `--format json` for the diagnostic array.
+Warnings and unsupported checks do not change the exit code.
+
+Human `doctor` output shows a compliance score beside the verdict. The aggregate
+dashboard keeps its verdict; resource and repository checks show a summary below
+their findings:
 
 ```text
-Verdict: drift · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls
+Verdict: DRIFT DETECTED · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls
 Unsupported controls: 0 (excluded)
 ```
 
@@ -70,8 +79,10 @@ A control conforms only when all its supported diagnostics are `healthy`.
 Warnings reduce the score while retaining their non-blocking exit status. For
 example, if only manifest, config and skills apply, healthy manifest and config
 plus three skill drifts give **66/100** (2 of 3 controls). One skill drift gives the
-same score. Replacing those drifts with one warning still gives 66/100, with verdict
-`warning` and exit 0. Drift keeps verdict `drift` and exit 1 even at 90/100.
+same score. Replacing those drifts with one warning still gives 66/100 and exit 0.
+Without unsupported diagnostics, the dashboard verdict is `WARNINGS`; otherwise
+it remains `INCOMPLETE`. Drift keeps verdict `DRIFT DETECTED` and exit 1 even at
+90/100. Resource summaries use the lowercase diagnostic state.
 
 The score is `floor(100 × conforming / applicable)`; the ten-cell bar fills one cell
 per complete ten points. With no applicable controls, the score is unavailable.

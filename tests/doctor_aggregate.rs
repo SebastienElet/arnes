@@ -11,7 +11,8 @@ fn aggregate_shows_score_beside_verdict() -> Result<(), Box<dyn std::error::Erro
     let before = fixture.snapshot()?;
     let output = fixture.command(["doctor"])?;
     let human = String::from_utf8(output.stdout)?;
-    assert!(human.contains("Verdict: healthy · Score: 100/100 [##########] · 10 conforming / 10 applicable controls"), "{human}");
+    assert!(human.contains("Verdict: HEALTHY · Score: 100/100 [##########] · 10 conforming / 10 applicable controls"), "{human}");
+    assert_eq!(human.matches("Verdict:").count(), 1, "{human}");
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(fixture.snapshot()?, before);
     Ok(())
@@ -28,7 +29,7 @@ fn multiple_skill_findings_keep_the_same_weight_and_do_not_hide_drift()
         fixture.write_repository("harness/skills/alpha/SKILL.md", contents)?;
         let output = fixture.command(["doctor"])?;
         let human = String::from_utf8(output.stdout)?;
-        assert!(human.contains("Verdict: drift · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls"), "{human}");
+        assert!(human.contains("Verdict: DRIFT DETECTED · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls"), "{human}");
         assert!(human.contains("references/one.md"), "{human}");
         if contents.contains("two.md") {
             assert!(human.contains("references/two.md"), "{human}");
@@ -46,7 +47,7 @@ fn warning_reduces_score_without_changing_exit_status()
     let output = fixture.command(["doctor"])?;
     let human = String::from_utf8(output.stdout)?;
     assert!(
-        human.contains("Verdict: warning · Score: 90/100"),
+        human.contains("Verdict: WARNINGS · Score: 90/100"),
         "{human}"
     );
     assert!(human.contains("4000/5000"), "{human}");
@@ -88,7 +89,7 @@ fn filtered_unsupported_controls_and_errors_explain_unavailable_score()
     let human = String::from_utf8(output.stdout)?;
     assert!(
         human.contains(
-            "Verdict: error · Score: unavailable (incomplete verification: error diagnostics)"
+            "Verdict: INCOMPLETE · Score: unavailable (incomplete verification: error diagnostics)"
         ),
         "{human}"
     );
@@ -125,6 +126,10 @@ fn healthy_aggregate_is_deterministic_ordered_and_read_only()
     assert_eq!(structured.stdout, repeated_structured.stdout);
     assert_eq!(fixture.snapshot()?, before);
     let human = String::from_utf8(human.stdout)?;
+    assert!(
+        human.starts_with("Doctor\nVerdict: HEALTHY · Score: 100/100 "),
+        "{human}"
+    );
     let positions = [
         "Manifest\n",
         "\n\nConfig · user scope\n",
@@ -379,6 +384,26 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
                     diagnostic.get("resource").and_then(Value::as_str) == Some(resource)
                         && diagnostic.get("state").and_then(Value::as_str) == Some(state)
                 }));
+            } else if format == "human" {
+                let output = String::from_utf8(output.stdout)?;
+                let verdict = match exit_code {
+                    0 => "HEALTHY",
+                    1 => "DRIFT DETECTED",
+                    _ => "INCOMPLETE",
+                };
+                assert!(
+                    output.contains(&format!("Verdict: {verdict} · Score: ")),
+                    "{output}"
+                );
+                assert_eq!(output.matches("Verdict:").count(), 1, "{output}");
+                if exit_code == 0 {
+                    assert!(output.contains("H healthy: 10"), "{output}");
+                    assert!(!output.contains("Manifest\n"));
+                    assert!(!output.contains("manifest is valid"));
+                } else {
+                    assert!(output.contains(state), "{output}");
+                    assert!(output.contains(resource), "{output}");
+                }
             } else {
                 assert_ne!(output.stdout, [] as [u8; 0]);
             }
@@ -389,6 +414,52 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
             _ => {}
         }
     }
+    Ok(())
+}
+
+#[test]
+fn aggregate_filters_cover_summary_graph_and_contextual_findings()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    fs::remove_file(fixture.home().join(".claude/CLAUDE.md"))?;
+    let before = fixture.snapshot()?;
+    let output = fixture.command([
+        "doctor", "--agent", "claude", "--scope", "user", "--color", "never",
+    ])?;
+    assert_eq!(fixture.snapshot()?, before);
+    assert_eq!(output.status.code(), Some(1));
+    let output = String::from_utf8(output.stdout)?;
+    assert!(
+        output.starts_with("Doctor · claude agent · user scope\n"),
+        "{output}"
+    );
+    assert!(output.contains("D drift: 1"), "{output}");
+    assert!(output.contains("  instructions\n  D 1"), "{output}");
+    assert!(
+        output.contains("claude user instructions claude-user-instructions"),
+        "{output}"
+    );
+    assert!(
+        output.contains(
+            &fixture
+                .home()
+                .join(".claude/CLAUDE.md")
+                .display()
+                .to_string()
+        ),
+        "{output}"
+    );
+    assert!(!output.contains("codex"), "{output}");
+    assert!(!output.contains("cursor"), "{output}");
+    assert!(!output.contains("project"), "{output}");
+    assert!(!output.contains('\x1b'));
+    let verbose = fixture.command(["doctor", "--agent", "claude", "--scope", "user", "-v"])?;
+    let verbose = String::from_utf8(verbose.stdout)?;
+    assert!(
+        verbose.contains("healthy manifest: manifest is valid"),
+        "{verbose}"
+    );
+    assert!(verbose.contains("HEALTHY alpha"), "{verbose}");
     Ok(())
 }
 
@@ -409,5 +480,11 @@ fn undeclared_cursor_aggregate_is_unsupported_instead_of_healthy()
     assert!(resources.iter().all(|diagnostic| {
         diagnostic.get("state").and_then(Value::as_str) == Some("unsupported")
     }));
+    let human = fixture.command(["doctor", "--agent", "cursor"])?;
+    assert_eq!(human.status.code(), Some(0));
+    let human = String::from_utf8(human.stdout)?;
+    assert!(human.contains("Verdict: NO APPLICABLE DIAGNOSTICS · Score: "));
+    assert_eq!(human.matches("Verdict:").count(), 1, "{human}");
+    assert_eq!(fixture.snapshot()?, before);
     Ok(())
 }

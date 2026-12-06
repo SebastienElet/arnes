@@ -218,14 +218,14 @@ fn doctor_without_resource_reports_resources_in_canonical_order()
     let (code, stdout, _) = run(&fixture, &["doctor"])?;
     assert_eq!(code, 1);
     let positions = [
-        "Manifest",
-        "Config · user scope",
-        "Instructions · user scope",
-        "Skills · user scope",
-        "Prompts · user scope",
-        "Commands · user scope",
-        "Rules · user scope",
-        "Hooks · user scope",
+        "  manifest\n",
+        "  config\n",
+        "  instructions\n",
+        "  skills\n",
+        "  prompts\n",
+        "  commands\n",
+        "  rules\n",
+        "  hooks\n",
     ]
     .map(
         |heading| -> Result<_, Box<dyn std::error::Error + Send + Sync>> {
@@ -259,7 +259,7 @@ fn doctor_without_resource_fails_when_skills_drift()
     std::fs::remove_file(fixture.home().join(".cursor/skills/alpha"))?;
     let (code, stdout, _) = run(&fixture, &["doctor"])?;
     assert_eq!(code, 1, "{stdout}");
-    assert!(stdout.starts_with("Manifest\n✓ 1 healthy"));
+    assert!(stdout.starts_with("Doctor\nVerdict: DRIFT DETECTED · Score: "));
     assert!(stdout.contains("Skills · user scope"));
     assert!(stdout.contains("DRIFT alpha"));
     Ok(())
@@ -316,9 +316,14 @@ fn doctor_without_resource_stops_after_an_invalid_manifest()
     )?;
     let (code, stdout, stderr) = run(&fixture, &["doctor"])?;
     assert_eq!(code, 2);
+    assert!(stdout.starts_with("Doctor\nVerdict: INCOMPLETE · Score: unavailable (incomplete verification: error diagnostics)"));
+    assert!(stdout.contains("E error: 1"));
+    let (_, findings) = stdout
+        .split_once("\n\nManifest\n")
+        .ok_or("missing manifest findings")?;
     assert_eq!(
-        stdout,
-        "Manifest\n✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\n"
+        findings,
+        "✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1\n"
     );
     assert_eq!(stderr, "");
     Ok(())

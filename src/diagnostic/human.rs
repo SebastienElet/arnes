@@ -2,6 +2,7 @@ use super::{Diagnostic, State, human_field};
 use std::ffi::OsStr;
 
 mod color;
+pub(super) mod dashboard;
 mod sections;
 
 pub use color::ColorMode;

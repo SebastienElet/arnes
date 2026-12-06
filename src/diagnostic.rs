@@ -265,6 +265,21 @@ impl Report {
     }
 
     #[must_use]
+    pub fn human_summary(&self, context: &HumanContext, options: HumanOptions) -> String {
+        human::dashboard::render(&self.diagnostics, context, options, None)
+    }
+
+    #[must_use]
+    pub fn human_summary_with_score(
+        &self,
+        context: &HumanContext,
+        options: HumanOptions,
+        score: &str,
+    ) -> String {
+        human::dashboard::render(&self.diagnostics, context, options, Some(score))
+    }
+
+    #[must_use]
     pub fn agent(&self) -> String {
         agent::render(&self.diagnostics)
     }
