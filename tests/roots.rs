@@ -53,7 +53,7 @@ fn doctor(fixture: &Fixture, directory: &Path) -> Command {
 fn doctor_rejects_an_implicit_source_root_that_differs_from_the_current_directory() -> TestResult {
     let fixture = checkout_fixture()?;
     let before = fixture.snapshot()?;
-    for format in ["json", "human"] {
+    for format in ["json", "human", "agent"] {
         let args = ["skills", "--agent", "codex", "--format", format];
         let expected = doctor(&fixture, fixture.repository()).args(args).output()?;
         assert_eq!(expected.status.code(), Some(0), "{expected:?}");
@@ -87,7 +87,7 @@ fn doctor_rejects_an_unknown_source_root_before_diagnosing_resources() -> TestRe
     fs::create_dir(fixture.repository().join(".git"))?;
     let before = fixture.snapshot()?;
     for selector in [vec![], vec!["skills"]] {
-        for format in ["json", "human"] {
+        for format in ["json", "human", "agent"] {
             let output = doctor(&fixture, fixture.repository())
                 .args(&selector)
                 .args(["--format", format])
