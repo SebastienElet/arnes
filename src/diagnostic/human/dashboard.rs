@@ -8,12 +8,22 @@ const STATES: [(State, &str); 5] = [
     (State::Error, "E"),
 ];
 
-pub fn render(diagnostics: &[Diagnostic], context: &HumanContext, options: HumanOptions) -> String {
+pub fn render(
+    diagnostics: &[Diagnostic],
+    context: &HumanContext,
+    options: HumanOptions,
+    score: Option<&str>,
+) -> String {
     let color = options.colorizer();
     let (state, verdict) = verdict(diagnostics);
+    let mut verdict = color.paint(state, format!("Verdict: {verdict}"));
+    if let Some(score) = score {
+        verdict.push_str(" · ");
+        verdict.push_str(score);
+    }
     let mut lines = vec![
         context.heading(None),
-        color.paint(state, format!("Verdict: {verdict}")),
+        verdict,
         String::new(),
         "Diagnostics by state / legend".to_owned(),
     ];

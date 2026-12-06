@@ -5,6 +5,99 @@ mod support;
 use aggregate_support::{ORDER, configured_fixture, set_mode};
 use serde_json::Value;
 use std::fs;
+#[test]
+fn aggregate_shows_score_beside_verdict() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    let before = fixture.snapshot()?;
+    let output = fixture.command(["doctor"])?;
+    let human = String::from_utf8(output.stdout)?;
+    assert!(human.contains("Verdict: HEALTHY · Score: 100/100 [##########] · 10 conforming / 10 applicable controls"), "{human}");
+    assert_eq!(human.matches("Verdict:").count(), 1, "{human}");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(fixture.snapshot()?, before);
+    Ok(())
+}
+
+#[test]
+fn multiple_skill_findings_keep_the_same_weight_and_do_not_hide_drift()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    for contents in [
+        "# Alpha\n[one](references/one.md)\n",
+        "# Alpha\n[one](references/one.md)\n[two](references/two.md)\n",
+    ] {
+        fixture.write_repository("harness/skills/alpha/SKILL.md", contents)?;
+        let output = fixture.command(["doctor"])?;
+        let human = String::from_utf8(output.stdout)?;
+        assert!(human.contains("Verdict: DRIFT DETECTED · Score: 90/100 [#########-] · 9 conforming / 10 applicable controls"), "{human}");
+        assert!(human.contains("references/one.md"), "{human}");
+        if contents.contains("two.md") {
+            assert!(human.contains("references/two.md"), "{human}");
+        }
+        assert_eq!(output.status.code(), Some(1));
+    }
+    Ok(())
+}
+
+#[test]
+fn warning_reduces_score_without_changing_exit_status()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    fixture.write_repository("harness/skills/alpha/SKILL.md", &" a".repeat(4000))?;
+    let output = fixture.command(["doctor"])?;
+    let human = String::from_utf8(output.stdout)?;
+    assert!(
+        human.contains("Verdict: WARNINGS · Score: 90/100"),
+        "{human}"
+    );
+    assert!(human.contains("4000/5000"), "{human}");
+    assert_eq!(output.status.code(), Some(0));
+    Ok(())
+}
+
+#[test]
+fn filtered_unsupported_controls_and_errors_explain_unavailable_score()
+-> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fixture = configured_fixture()?;
+    let output = fixture.command([
+        "doctor",
+        "instructions",
+        "--agent",
+        "claude",
+        "--scope",
+        "project",
+    ])?;
+    let human = String::from_utf8(output.stdout)?;
+    assert!(
+        human.contains(
+            "Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls"
+        ),
+        "{human}"
+    );
+    assert!(
+        human.contains("Unsupported controls: 1 (excluded)"),
+        "{human}"
+    );
+    assert!(
+        human.contains("Scope: instructions · claude agent · project scope"),
+        "{human}"
+    );
+    assert_eq!(output.status.code(), Some(0));
+
+    fixture.write_home(".arnes.yaml", "version: [invalid\n")?;
+    let output = fixture.command(["doctor"])?;
+    let human = String::from_utf8(output.stdout)?;
+    assert!(
+        human.contains(
+            "Verdict: INCOMPLETE · Score: unavailable (incomplete verification: error diagnostics)"
+        ),
+        "{human}"
+    );
+    assert!(human.contains("error manifest:"), "{human}");
+    assert_eq!(output.status.code(), Some(2));
+    Ok(())
+}
+
 fn json(
     output: &std::process::Output,
 ) -> Result<Vec<Value>, Box<dyn std::error::Error + Send + Sync>> {
@@ -33,7 +126,10 @@ fn healthy_aggregate_is_deterministic_ordered_and_read_only()
     assert_eq!(structured.stdout, repeated_structured.stdout);
     assert_eq!(fixture.snapshot()?, before);
     let human = String::from_utf8(human.stdout)?;
-    assert!(human.starts_with("Doctor\nVerdict: HEALTHY\n"), "{human}");
+    assert!(
+        human.starts_with("Doctor\nVerdict: HEALTHY · Score: 100/100 "),
+        "{human}"
+    );
     let positions = [
         "Manifest\n",
         "\n\nConfig · user scope\n",
@@ -296,9 +392,10 @@ fn aggregate_preserves_one_fixture_through_healthy_drift_and_fatal_states()
                     _ => "INCOMPLETE",
                 };
                 assert!(
-                    output.contains(&format!("Verdict: {verdict}\n")),
+                    output.contains(&format!("Verdict: {verdict} · Score: ")),
                     "{output}"
                 );
+                assert_eq!(output.matches("Verdict:").count(), 1, "{output}");
                 if exit_code == 0 {
                     assert!(output.contains("H healthy: 10"), "{output}");
                     assert!(!output.contains("Manifest\n"));
@@ -385,7 +482,9 @@ fn undeclared_cursor_aggregate_is_unsupported_instead_of_healthy()
     }));
     let human = fixture.command(["doctor", "--agent", "cursor"])?;
     assert_eq!(human.status.code(), Some(0));
-    assert!(String::from_utf8(human.stdout)?.contains("Verdict: NO APPLICABLE DIAGNOSTICS\n"));
+    let human = String::from_utf8(human.stdout)?;
+    assert!(human.contains("Verdict: NO APPLICABLE DIAGNOSTICS · Score: "));
+    assert_eq!(human.matches("Verdict:").count(), 1, "{human}");
     assert_eq!(fixture.snapshot()?, before);
     Ok(())
 }

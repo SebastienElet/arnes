@@ -3,6 +3,7 @@ mod support;
 use std::path::Path;
 use std::process::{Command, Output};
 use support::Fixture;
+const INCOMPLETE_SUMMARY: &str = "\n\nVerdict: error · Score: unavailable (incomplete verification: error diagnostics) · 0 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)";
 fn run(args: &[&str]) -> Result<Output, Box<dyn std::error::Error + Send + Sync>> {
     Ok(Command::new(env!("CARGO_BIN_EXE_arnes"))
         .args(args)
@@ -73,7 +74,7 @@ fn doctor_accepts_shared_options_without_reading_the_environment()
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         String::from_utf8(output.stdout)?,
-        "Skills · project scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nCODEX\n  1 unsupported · 0 healthy\n\n  UNSUPPORTED codex project skill projection is not declared or supported\n"
+        "Skills · project scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nCODEX\n  1 unsupported · 0 healthy\n\n  UNSUPPORTED codex project skill projection is not declared or supported\n\nVerdict: unsupported · Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls\nUnsupported controls: 1 (excluded)\nScope: skills · codex agent · project scope\n"
     );
     assert_eq!(output.stderr, [] as [u8; 0]);
     Ok(())
@@ -101,7 +102,7 @@ fn manifest_doctor_loads_from_the_injected_home()
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         String::from_utf8(output.stdout)?,
-        "Manifest\n✓ 1 healthy\n\nhealthy manifest: manifest is valid\n"
+        "Manifest\n✓ 1 healthy\n\nhealthy manifest: manifest is valid\n\nVerdict: healthy · Score: 100/100 [##########] · 1 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\nScope: manifest\n"
     );
     assert_eq!(output.stderr, [] as [u8; 0]);
     Ok(())
@@ -115,7 +116,9 @@ fn manifest_doctor_reports_invalid_manifests()
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8(output.stdout)?,
-        "Manifest\n✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1\n"
+        format!(
+            "Manifest\n✓ 0 healthy\n\nerror manifest: version: unsupported version 2; expected 1{INCOMPLETE_SUMMARY}\nScope: manifest\n"
+        )
     );
     assert_eq!(output.stderr, [] as [u8; 0]);
     Ok(())
@@ -163,22 +166,25 @@ fn manifest_and_default_doctors_require_home_without_fallback()
         let output = run(args)?;
         assert_eq!(output.status.code(), Some(2));
         let output_text = String::from_utf8(output.stdout)?;
-        let finding = if args.len() == 1 {
-            assert!(output_text.starts_with("Doctor\nVerdict: INCOMPLETE\n"));
+        if args.len() == 1 {
+            assert!(output_text.starts_with("Doctor\nVerdict: INCOMPLETE · Score: unavailable (incomplete verification: error diagnostics)"));
+            assert_eq!(output_text.matches("Verdict:").count(), 1);
             assert!(output_text.contains("E error: 1"));
-            output_text
+            let (_, finding) = output_text
                 .split_once("\n\nManifest\n")
-                .map(|(_, finding)| finding)
-                .ok_or("missing manifest findings")?
+                .ok_or("missing manifest findings")?;
+            assert_eq!(
+                finding,
+                "✓ 0 healthy\n\nerror manifest: HOME: environment variable is required\n"
+            );
         } else {
-            output_text
-                .strip_prefix("Manifest\n")
-                .ok_or("missing manifest heading")?
-        };
-        assert_eq!(
-            finding,
-            "✓ 0 healthy\n\nerror manifest: HOME: environment variable is required\n"
-        );
+            assert_eq!(
+                output_text,
+                format!(
+                    "Manifest\n✓ 0 healthy\n\nerror manifest: HOME: environment variable is required{INCOMPLETE_SUMMARY}\nScope: manifest\n"
+                )
+            );
+        }
         assert_eq!(output.stderr, [] as [u8; 0]);
     };
     Ok(())
@@ -190,7 +196,9 @@ fn skills_doctor_requires_injected_home_without_fallback()
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8(output.stdout)?,
-        "Skills · user scope · all agents\n✓ 0 healthy\n\nerror skills: HOME: environment variable is required\n"
+        format!(
+            "Skills · user scope · all agents\n✓ 0 healthy\n\nerror skills: HOME: environment variable is required{INCOMPLETE_SUMMARY}\nScope: skills\n"
+        )
     );
     assert_eq!(output.stderr, [] as [u8; 0]);
     Ok(())
@@ -209,7 +217,9 @@ fn manifest_doctor_rejects_home_paths_relative_to_the_repository()
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(
             String::from_utf8(output.stdout)?,
-            format!("Manifest\n✓ 0 healthy\n\nerror manifest: {message}\n")
+            format!(
+                "Manifest\n✓ 0 healthy\n\nerror manifest: {message}{INCOMPLETE_SUMMARY}\nScope: manifest\n"
+            )
         );
         assert_eq!(output.stderr, [] as [u8; 0]);
     };

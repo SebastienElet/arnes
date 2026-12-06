@@ -149,7 +149,7 @@ fn undeclared_filtered_combinations_are_unsupported()
     assert_eq!(code, 0);
     assert_eq!(
         stdout,
-        "Instructions · user scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported instructions: codex user instruction projection is not declared or supported\n"
+        "Instructions · user scope · codex agent\n✓ 0 healthy\n! 1 unsupported (non-blocking)\n\nunsupported instructions: codex user instruction projection is not declared or supported\n\nVerdict: unsupported · Score: unavailable (no applicable controls) · 0 conforming / 0 applicable controls\nUnsupported controls: 1 (excluded)\nScope: instructions · codex agent\n"
     );
     assert_eq!(stderr, "");
     Ok(())

@@ -259,7 +259,7 @@ fn doctor_without_resource_fails_when_skills_drift()
     std::fs::remove_file(fixture.home().join(".cursor/skills/alpha"))?;
     let (code, stdout, _) = run(&fixture, &["doctor"])?;
     assert_eq!(code, 1, "{stdout}");
-    assert!(stdout.starts_with("Doctor\nVerdict: DRIFT DETECTED\n"));
+    assert!(stdout.starts_with("Doctor\nVerdict: DRIFT DETECTED · Score: "));
     assert!(stdout.contains("Skills · user scope"));
     assert!(stdout.contains("DRIFT alpha"));
     Ok(())
@@ -316,7 +316,7 @@ fn doctor_without_resource_stops_after_an_invalid_manifest()
     )?;
     let (code, stdout, stderr) = run(&fixture, &["doctor"])?;
     assert_eq!(code, 2);
-    assert!(stdout.starts_with("Doctor\nVerdict: INCOMPLETE\n"));
+    assert!(stdout.starts_with("Doctor\nVerdict: INCOMPLETE · Score: unavailable (incomplete verification: error diagnostics)"));
     assert!(stdout.contains("E error: 1"));
     let (_, findings) = stdout
         .split_once("\n\nManifest\n")

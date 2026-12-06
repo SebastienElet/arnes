@@ -1,6 +1,64 @@
-use crate::cli::Resource;
-use arnes::diagnostic::{Diagnostic, HumanContext, HumanOptions, Report};
+use super::score::{self, Unavailable};
+use crate::cli::{DoctorArgs, Resource};
+use arnes::diagnostic::{Diagnostic, HumanContext, HumanOptions, Report, State};
 use arnes::manifest::{Agent, Scope};
+
+pub(super) fn selection(args: &DoctorArgs) -> Option<String> {
+    let mut parts = Vec::new();
+    if let Some(resource) = args.resource {
+        parts.push(resource.key().to_owned());
+    }
+    if let Some(agent) = args.agent {
+        parts.push(format!("{agent} agent"));
+    }
+    if let Some(scope) = args.scope {
+        parts.push(format!("{scope} scope"));
+    }
+    if let Some(path) = &args.path {
+        parts.push(format!("repository {}", path.display()));
+    }
+    if args.local {
+        parts.push("--local (local prerequisites included)".to_owned());
+    }
+    (!parts.is_empty()).then(|| parts.join(" · ").replace('\r', "\\r").replace('\n', "\\n"))
+}
+
+pub(super) fn summary(diagnostics: &[Diagnostic]) -> String {
+    let verdict = diagnostics
+        .iter()
+        .map(|entry| entry.state)
+        .max_by_key(|state| match state {
+            State::Error => 4,
+            State::Drift => 3,
+            State::Warning => 2,
+            State::Healthy => 1,
+            State::Unsupported => 0,
+        });
+    let verdict = verdict.map_or_else(|| "no diagnostics".to_owned(), |state| state.to_string());
+    format!("Verdict: {verdict} · {}", score_summary(diagnostics))
+}
+
+fn score_summary(diagnostics: &[Diagnostic]) -> String {
+    let score = score::calculate(diagnostics);
+    let value = match score.percentage {
+        Ok(percentage) => {
+            let filled = percentage.checked_div(10).unwrap_or(0);
+            format!(
+                "{percentage}/100 [{}{}]",
+                "#".repeat(filled),
+                "-".repeat(10 - filled)
+            )
+        }
+        Err(Unavailable::NoApplicableControls) => "unavailable (no applicable controls)".to_owned(),
+        Err(Unavailable::IncompleteVerification) => {
+            "unavailable (incomplete verification: error diagnostics)".to_owned()
+        }
+    };
+    format!(
+        "Score: {value} · {} conforming / {} applicable controls\nUnsupported controls: {} (excluded)",
+        score.conforming, score.applicable, score.unsupported
+    )
+}
 
 const DEFAULT_RESOURCES: [Resource; 10] = [
     Resource::Manifest,
@@ -50,7 +108,11 @@ pub(super) fn human(
     if let Some(scope) = scope {
         dashboard_context = dashboard_context.with_qualifier(format!("{scope} scope"));
     }
-    let mut output = report.human_summary(&dashboard_context, options);
+    let mut output = report.human_summary_with_score(
+        &dashboard_context,
+        options,
+        &score_summary(report.diagnostics()),
+    );
     let (sections, unclaimed) = default_sections(report.into_diagnostics());
     for (section, diagnostics) in sections {
         if diagnostics.is_empty()

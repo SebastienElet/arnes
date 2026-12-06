@@ -170,12 +170,16 @@ fn verbose_restores_healthy_details_before_or_after_the_resource()
     let normal = fixture.command(["doctor", "manifest"])?;
     let verbose_before = fixture.command(["doctor", "-v", "manifest"])?;
     let verbose_after = fixture.command(["doctor", "manifest", "--verbose"])?;
-    assert_eq!(String::from_utf8(normal.stdout)?, "Manifest\n✓ 1 healthy\n");
+    let summary = "\n\nVerdict: healthy · Score: 100/100 [##########] · 1 conforming / 1 applicable controls\nUnsupported controls: 0 (excluded)\nScope: manifest\n";
+    assert_eq!(
+        String::from_utf8(normal.stdout)?,
+        format!("Manifest\n✓ 1 healthy{summary}")
+    );
     for output in [verbose_before, verbose_after] {
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(
             String::from_utf8(output.stdout)?,
-            "Manifest\n✓ 1 healthy\n\nhealthy manifest: manifest is valid\n"
+            format!("Manifest\n✓ 1 healthy\n\nhealthy manifest: manifest is valid{summary}")
         );
         assert_eq!(output.stderr, [] as [u8; 0]);
     }
